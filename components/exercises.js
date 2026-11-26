@@ -6,30 +6,58 @@ import { spNow, fmtDay } from "@/lib/supabase";
 import { buzz, Icon, VIRADA, dnum } from "@/components/shared";
 import { LineChart } from "@/components/charts";
 import { BodyMap } from "@/components/exercise-map";
+import { MACHINES, machineMatch, findMachines } from "@/lib/machines";
+import { useAIUsage } from "@/components/ai";
+import { supabase } from "@/lib/supabase";
+
+const RAW = "https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/exercises/";
+const imgSrc = (img, k, ext) => (ext ? `${RAW}${img}/${k}.jpg` : `/ex/${img}${k ? "_1" : ""}.jpg`);
+async function translateItems(items) {
+  const { data } = await supabase.auth.getSession();
+  const r = await fetch("/api/translate", { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${data.session?.access_token || ""}` }, body: JSON.stringify({ items }) });
+  const j = await r.json(); if (!r.ok) throw new Error(j.error === "nokey" ? "Falta a chave da IA na Vercel." : j.error === "limit" ? "Limite diário de IA atingido." : "Não consegui traduzir agora.");
+  return j;
+}
+let _db = null;
+function useExDB() {
+  const [db, setDb] = useState(_db);
+  useEffect(() => { if (_db) return; fetch("/exdb.json").then((r) => r.json()).then((d) => { _db = d.map((x) => ({ ...x, ext: true })); setDb(_db); }).catch(() => {}); }, []);
+  return db;
+}
 
 
 
-function ExAnim({ img, name }) {
+function ExAnim({ img, name, ext }) {
   const [f, setF] = useState(0), [play, setPlay] = useState(true), [has2, setHas2] = useState(true);
   useEffect(() => { if (!play || !has2) return; const t = setInterval(() => setF((x) => 1 - x), 1100); return () => clearInterval(t); }, [play, has2]);
   return (
     <div className="exanim" onClick={() => setPlay(!play)}>
-      <img src={`/ex/${img}.jpg`} alt={`${name}: início`} style={{ opacity: f === 0 ? 1 : 0 }} />
-      {has2 && <img src={`/ex/${img}_1.jpg`} alt={`${name}: fim`} style={{ opacity: f === 1 ? 1 : 0 }} onError={() => { setHas2(false); setF(0); }} />}
+      <img src={imgSrc(img, 0, ext)} alt={`${name}: início`} style={{ opacity: f === 0 ? 1 : 0 }} />
+      {has2 && <img src={imgSrc(img, 1, ext)} alt={`${name}: fim`} style={{ opacity: f === 1 ? 1 : 0 }} onError={() => { setHas2(false); setF(0); }} />}
       <span className="exanim-tag">{f === 0 ? "1 · início" : "2 · fim"}{has2 ? (play ? " · toque para pausar" : " · pausado") : ""}</span>
     </div>
   );
 }
 
-function ExDetail({ x, onClose, fav, toggleFav, settings }) {
+function ExDetail({ x, onClose, fav, toggleFav, settings, saveSettings }) {
+  const trackAI = useAIUsage();
+  const [trSt, setTrSt] = useState(null);
+  useEffect(() => {
+    if (!x.ext || x.trS || !saveSettings) return;
+    let off = false; setTrSt("Traduzindo o passo a passo…");
+    translateItems([{ id: x.img, en: x.en, s: x.s }]).then((j) => { if (off) return; trackAI(j.usage); const t = j.items?.[0]; if (t) saveSettings({ supplies: { ...settings.supplies, _tr: { ...(settings.supplies?._tr || {}), [x.img]: t } } }); setTrSt(null); })
+      .catch((e) => !off && setTrSt(e.message));
+    return () => { off = true; };
+  }, [x.img]);
   const hist = Object.entries(settings?.supplies?._loadHist?.[x.n] || {}).sort(([a], [b]) => (a < b ? -1 : 1));
   const best = hist.length ? Math.max(...hist.map(([, v]) => v)) : null;
   return (
     <div className="exsheet">
       <div className="mh"><button className="sm" onClick={onClose}>← Voltar</button><button className="sm" aria-label="Favorito" onClick={toggleFav}>{fav ? "★ Favorito" : "☆ Favoritar"}</button></div>
       <h2 style={{ margin: "10px 0 4px" }}>{x.n}</h2>
+      {x.en && <div className="tag" style={{ fontSize: 12 }}>{x.en}{x.lv ? ` · nível ${({ beginner: "iniciante", intermediate: "intermediário", expert: "avançado" })[x.lv] || x.lv}` : ""}</div>}
       <div className="seg" style={{ margin: "0 0 10px" }}><span className="pill">{x.g}</span><span className="pill">{x.eq}</span>{x.mine && <span className="pill">no seu treino {x.mine}</span>}</div>
-      <ExAnim img={x.img} name={x.n} />
+      <ExAnim img={x.img} name={x.n} ext={x.ext} />
       <div style={{ margin: "12px 0" }}>
         <div style={{ maxWidth: 300, margin: "0 auto 8px" }}><BodyMap pm={x.pm} sm={x.sm} /></div>
         <div>
@@ -38,8 +66,9 @@ function ExDetail({ x, onClose, fav, toggleFav, settings }) {
           {x.sm.length > 0 && <div className="tag"><span className="dotc" style={{ background: "#f4a3a1" }} /> ajuda: {x.sm.join(", ")}</div>}
         </div>
       </div>
-      <div className="lbl">Como fazer</div>
-      <ol className="exd-steps" style={{ margin: "6px 0 12px" }}>{[...x.s, ...(x.g !== "Cardio" ? ["Ritmo: 1 segundo fazendo força, 2 segundos voltando.", "Respire: solte o ar na força, puxe na volta."] : [])].map((t, k) => <li key={k}><span>{k + 1}</span>{t}</li>)}</ol>
+      <div className="lbl">Como fazer{x.ext && !x.trS ? " (em inglês)" : ""}</div>
+      {trSt && <div className="tag">{trSt}</div>}
+      <ol className="exd-steps" style={{ margin: "6px 0 12px" }}>{[...(x.trS || x.s), ...(x.g !== "Cardio" && x.g !== "Alongamento" ? ["Ritmo: 1 segundo fazendo força, 2 segundos voltando.", "Respire: solte o ar na força, puxe na volta."] : [])].map((t, k) => <li key={k}><span>{k + 1}</span>{t}</li>)}</ol>
       {x.erro && <div className="verdict warn" style={{ fontWeight: 500 }}><b>Erro comum:</b> {x.erro}</div>}
       {best != null && <div className="card" style={{ margin: "10px 0" }}>
         <div className="mh"><h3>Sua evolução</h3><span className="tag">recorde <b>{String(best).replace(".", ",")} kg</b></span></div>
@@ -47,30 +76,56 @@ function ExDetail({ x, onClose, fav, toggleFav, settings }) {
         <div className="tag" style={{ fontSize: 12 }}>{fmtDay(hist[0][0], { day: "2-digit", month: "2-digit" })}: {String(hist[0][1]).replace(".", ",")} kg → hoje: {String(hist.at(-1)[1]).replace(".", ",")} kg{(() => { const eh = settings?.supplies?._exHist?.[x.n]; const l = eh && Object.entries(eh).sort(([a], [b]) => (a < b ? -1 : 1)).at(-1); return l ? ` · última sessão: ${l[1].map((y) => `${y.r}×${String(y.kg).replace(".", ",")}`).join(", ")}` : ""; })()}</div>
       </div>}
       <div className="tag" style={{ fontSize: 12, margin: "10px 0" }}>Carga: comece leve, sobrando 2 repetições. Fez todas com folga? Na próxima, +1–2 kg.</div>
-      <a className="btn" href={`https://www.youtube.com/results?search_query=${encodeURIComponent(x.n.replace(/\(.*?\)/g, "") + " execução correta")}`} target="_blank" rel="noreferrer"><Icon n="ext" s={16} /> Ver vídeo de como fazer</a>
+      <a className="btn" href={`https://www.youtube.com/results?search_query=${encodeURIComponent((x.trS ? x.n : x.en || x.n).replace(/\(.*?\)/g, "").replace(/\*/g, "") + (x.en && !x.trS ? " exercise" : " execução correta"))}`} target="_blank" rel="noreferrer"><Icon n="ext" s={16} /> Ver vídeo de como fazer</a>
     </div>
   );
 }
 
 function ExLibrary({ settings, saveSettings }) {
-  const [q, setQ] = useState(""), [mode, setMode] = useState("todos"), [flt, setFlt] = useState(null), [open, setOpen] = useState(null), [sub, setSub] = useState(null);
-  const favs = settings.supplies?._fav || [];
+  const [q, setQ] = useState(""), [mode, setMode] = useState("todos"), [flt, setFlt] = useState(null), [open, setOpen] = useState(null), [sub, setSub] = useState(null), [lim, setLim] = useState(60), [bt, setBt] = useState(null);
+  const trackAI = useAIUsage();
+  const db = useExDB();
+  const favs = settings.supplies?._fav || [], TR = settings.supplies?._tr || {};
   const toggleFav = (n) => { buzz(); saveSettings({ supplies: { ...settings.supplies, _fav: favs.includes(n) ? favs.filter((x) => x !== n) : [...favs, n] } }); };
-  const norm = (t) => t.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
-  let list = LIBRARY;
+  const norm = (t) => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  const all = [...LIBRARY, ...(db || []).map((x) => { const t = TR[x.img]; return t ? { ...x, n: t.n, trS: t.s, erro: t.erro } : x; })];
+  const machines = findMachines(q);
+  let list = all;
   if (mode === "fav") list = list.filter((x) => favs.includes(x.n));
   if (mode === "grupo" && flt) list = list.filter((x) => x.g === flt && (!sub || subOf(x) === sub));
   if (mode === "equip" && flt) list = list.filter((x) => x.eq === flt);
-  if (q.trim()) { const k = norm(q); list = list.filter((x) => norm(`${x.n} ${x.g} ${x.eq} ${x.foco || ""} ${x.pm.join(" ")}`).includes(k)); }
+  if (mode === "maq" && flt) { const m = MACHINES.find((y) => y.n === flt); list = list.filter((x) => machineMatch(m, x)); }
+  if (q.trim()) {
+    const ks = norm(q).split(/\s+/).filter(Boolean);
+    const txt = (x) => norm(`${x.n} ${x.en || ""} ${x.g} ${x.eq} ${x.foco || ""} ${x.pm.join(" ")} ${x.img}`);
+    const byText = list.filter((x) => ks.every((k) => txt(x).includes(k)));
+    const byMach = machines.length ? list.filter((x) => machines.some((m) => machineMatch(m, x))) : [];
+    list = [...byText, ...byMach.filter((x) => !byText.includes(x))];
+  }
+  const untr = (db || []).filter((x) => !TR[x.img]);
+  async function trAll() {
+    let done = 0; const acc = { ...TR };
+    try {
+      for (let i = 0; i < untr.length; i += 100) {
+        setBt(`Traduzindo nomes… ${done}/${untr.length}`);
+        const j = await translateItems(untr.slice(i, i + 100).map((x) => ({ id: x.img, en: x.en })));
+        trackAI(j.usage); (j.items || []).forEach((t) => { acc[t.id] = { ...(acc[t.id] || {}), n: t.n }; }); done += 100;
+      }
+      await saveSettings({ supplies: { ...settings.supplies, _tr: acc } }); setBt(null);
+    } catch (e) { await saveSettings({ supplies: { ...settings.supplies, _tr: acc } }); setBt(e.message); }
+  }
+  useEffect(() => { setLim(60); }, [q, mode, flt, sub]);
   useEffect(() => { if (open) scrollTo(0, 0); }, [open]);
-  if (open) { const x = LIBRARY.find((y) => y.n === open); return <ExDetail x={x} onClose={() => setOpen(null)} fav={favs.includes(x.n)} toggleFav={() => toggleFav(x.n)} settings={settings} />; }
+  if (open) { const x = all.find((y) => y.n === open || y.img === open); if (x) return <ExDetail x={x} onClose={() => setOpen(null)} fav={favs.includes(x.n)} toggleFav={() => toggleFav(x.n)} settings={settings} saveSettings={saveSettings} />; }
+  const GRPS = [...GROUPS_EX, "Alongamento"], EQS = [...EQUIP, "Kettlebell", "Elástico", "Bola suíça", "Medicine ball"];
   return (
     <>
-      <input className="exsearch" placeholder="Buscar exercício ou músculo (ex.: peito, tríceps)" value={q} onChange={(e) => setQ(e.target.value)} />
+      <input className="exsearch" placeholder="Buscar exercício, músculo ou aparelho (ex.: leg press, smith, voador)" value={q} onChange={(e) => setQ(e.target.value)} />
+      {machines.length > 0 && <div className="seg">{machines.slice(0, 6).map((m) => <button key={m.n} onClick={() => { buzz(); setMode("maq"); setFlt(m.n); setQ(""); }}>🏋️ Aparelho: {m.n}</button>)}</div>}
       <div className="seg">
-        {[["todos", "Todos"], ["fav", "★ Favoritos"], ["grupo", "Grupos musculares"], ["equip", "Equipamento"]].map(([k, l]) => <button key={k} className={mode === k ? "on" : ""} onClick={() => { setMode(k); setFlt(null); }}>{l}</button>)}
+        {[["todos", "Todos"], ["fav", "★ Favoritos"], ["grupo", "Grupos musculares"], ["maq", "Aparelhos"], ["equip", "Equipamento"]].map(([k, l]) => <button key={k} className={mode === k ? "on" : ""} onClick={() => { setMode(k); setFlt(null); }}>{l}</button>)}
       </div>
-      {(mode === "grupo" || mode === "equip") && <div className="seg">{(mode === "grupo" ? GROUPS_EX : EQUIP).map((g) => <button key={g} className={flt === g ? "on" : ""} onClick={() => { setFlt(flt === g ? null : g); setSub(null); }}>{g}</button>)}</div>}
+      {(mode === "grupo" || mode === "equip" || mode === "maq") && <div className="seg">{(mode === "grupo" ? GRPS : mode === "maq" ? MACHINES.map((m) => m.n) : EQS).map((g) => <button key={g} className={flt === g ? "on" : ""} onClick={() => { setFlt(flt === g ? null : g); setSub(null); }}>{g}</button>)}</div>}
       {mode === "grupo" && flt && SUBS[flt] && <>
         <div className="lbl" style={{ margin: "4px 0" }}>Qual parte?</div>
         <div className="subs">{SUBS[flt].map((p) => (
@@ -78,16 +133,19 @@ function ExLibrary({ settings, saveSettings }) {
             <MiniPart g={flt} p={p} /><span>{p}</span>
           </button>))}</div>
       </>}
-      <div className="tag" style={{ margin: "4px 0 8px" }}>{list.length} exercícios{mode === "fav" && !list.length ? " · toque na ☆ de um exercício para favoritar" : ""}</div>
+      {mode === "maq" && flt && <div className="tag" style={{ margin: "4px 0" }}>Exercícios que dá para fazer no aparelho <b>{flt}</b>. Toque em um para ver o movimento.</div>}
+      <div className="tag" style={{ margin: "4px 0 8px" }}>{list.length} exercícios{!db ? " · carregando o banco completo…" : ""}{mode === "fav" && !list.length ? " · toque na ☆ de um exercício para favoritar" : ""}</div>
+      {db && untr.length > 0 && <button className="sm" style={{ marginBottom: 8 }} disabled={!!bt && bt.startsWith("Traduzindo")} onClick={trAll}>{bt || `🌐 Traduzir nomes para o português (${untr.length} restantes · 1 vez)`}</button>}
       <div className="exgrid">
-        {list.map((x) => (
-          <button key={x.n} className="excard" onClick={() => { buzz(); setOpen(x.n); }}>
-            <span className="eximg"><img src={`/ex/${x.img}.jpg`} alt="" loading="lazy" />
+        {list.slice(0, lim).map((x) => (
+          <button key={x.img + x.n} className="excard" onClick={() => { buzz(); setOpen(x.n); }}>
+            <span className="eximg"><img src={imgSrc(x.img, 0, x.ext)} alt="" loading="lazy" />
               <span className={"exstar" + (favs.includes(x.n) ? " on" : "")} onClick={(e) => { e.stopPropagation(); toggleFav(x.n); }}>{favs.includes(x.n) ? "★" : "☆"}</span></span>
-            <b>{x.n}</b><span className="tag">{x.g}</span>
+            <b>{x.n}</b><span className="tag">{x.g} · {x.eq}</span>
           </button>
         ))}
       </div>
+      {list.length > lim && <button className="more-btn" onClick={() => setLim(lim + 60)}>Mostrar mais ({list.length - lim})</button>}
     </>
   );
 }
