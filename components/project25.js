@@ -135,7 +135,7 @@ function Project25({ uid, settings, saveSettings, week, day, log, saveLog, say }
 
       {tab === "plano" && <section className="card">
         <h3>Plano: de 5 km para 10 km em 25 dias</h3>
-        <div className="tag" style={{ fontSize: 13 }}>Base: você já faz 5,2 km em ~40 min. Todo dia tem 5 km no mínimo; os <b>longões</b> sobem a distância (6 → 7 → 8 → 8,5 → 9) e o <b>dia 25 é a prova de 10 km</b>. Os últimos dias são leves para chegar descansado.</div>
+        <div className="tag" style={{ fontSize: 13 }}>Volta depois de 5 meses parado: a <b>1ª semana é trote + caminhada</b>. Todo dia tem 5 km (caminhar conta nos regenerativos); os <b>longões</b> sobem (6 → 7 → 8 → 9) e o <b>dia 25 é a prova de 10 km</b>, podendo caminhar 1 min a cada 2 km.</div>
         {RUN_PLAN.map(([t, k], i) => { const d = days[i], done = kmOf(d); return (
           <div key={i} className={"p25-row" + (i + 1 === n ? " now" : "")}>
             <span className="gx-n num">{i + 1}</span>
