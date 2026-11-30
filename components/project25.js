@@ -12,7 +12,23 @@ const WorkoutEditor = dynamic(() => import("@/components/exercises").then((m) =>
 
 const dn = (d) => new Date(d + "T12:00:00Z").getTime() / 864e5;
 const f1 = (v) => String(Math.round(v * 100) / 100).replace(".", ",");
-const pace = (km, min) => { if (!km || !min) return "—"; const p = min / km, m = Math.floor(p), s = Math.round((p - m) * 60); return `${m}:${String(s).padStart(2, "0")}/km`; };
+const mmss = (v) => { if (!v) return "—"; let m = Math.floor(v), s = Math.round((v - m) * 60); if (s === 60) { m++; s = 0; } return `${m}:${String(s).padStart(2, "0")}`; };
+const pace = (km, min, p) => { const v = p || (km && min ? min / km : 0); return v ? `${mmss(v)}/km` : "—"; };
+// "39:38" → 39,63 min · "40" → 40 min · "1:02:10" → 62,17 min
+const toMinT = (t) => { const x = String(t || "").trim().replace(",", "."); if (!x) return 0; const p = x.split(":").map(Number); if (p.some(isNaN)) return 0;
+  return p.length === 3 ? p[0] * 60 + p[1] + p[2] / 60 : p.length === 2 ? p[0] + p[1] / 60 : p[0]; };
+function RunChart({ pts }) {
+  if (pts.length < 2) return <div className="tag">Registre 2 dias para ver o gráfico do pace.</div>;
+  const W = 340, H = 140, P = 34, vs = pts.map((p) => p.v), lo = Math.min(...vs) - 0.2, hi = Math.max(...vs) + 0.2;
+  const X = (i) => P + (i * (W - P - 12)) / (pts.length - 1), Y = (v) => 12 + ((v - lo) * (H - 34)) / (hi - lo); // pace menor = mais alto
+  return (
+    <svg viewBox={`0 0 ${W} ${H}`} style={{ width: "100%" }}>
+      {[lo + 0.2, hi - 0.2].map((v) => <g key={v}><line x1={P} x2={W - 12} y1={Y(v)} y2={Y(v)} stroke="var(--line)" /><text x="0" y={Y(v) + 4} fontSize="10" fill="var(--mute)">{mmss(v)}</text></g>)}
+      <polyline points={pts.map((p, i) => `${X(i)},${Y(p.v)}`).join(" ")} fill="none" stroke="var(--accent)" strokeWidth="2.5" />
+      {pts.map((p, i) => <g key={i}><circle cx={X(i)} cy={Y(p.v)} r="3.5" fill="var(--accent)" /><text x={X(i)} y={H - 4} fontSize="9" textAnchor="middle" fill="var(--mute)">{p.n}</text></g>)}
+    </svg>
+  );
+}
 
 async function listP25(uid) {
   const { data } = await supabase.from("photos").select("*").eq("user_id", uid).like("path", `${uid}/p25/%`).order("day");
@@ -32,7 +48,7 @@ async function saveP25(uid, day, pose, file) {
 function Project25({ uid, settings, saveSettings, week, day, log, saveLog, say }) {
   const P = settings.supplies?._p25 || {};
   const [tab, setTab] = useState("hoje");
-  const [km, setKm] = useState(""), [min, setMin] = useState("");
+  const [km, setKm] = useState(""), [min, setMin] = useState(""), [pc, setPc] = useState("");
   const [photos, setPhotos] = useState(null), [up, setUp] = useState(null), [cmp, setCmp] = useState("frente");
   const [gym, setGym] = useState(null), [edit, setEdit] = useState(false);
   const saveP = (o) => saveSettings({ supplies: { ...settings.supplies, _p25: { ...P, ...o } } });
@@ -96,7 +112,7 @@ function Project25({ uid, settings, saveSettings, week, day, log, saveLog, say }
         {n > P25_DAYS && <div className="verdict ok">Projeto concluído! {hit}/25 dias com 5 km+ e {f1(totalKm)} km no total. 🏁</div>}
       </section>
 
-      <div className="seg">{[["hoje", "Hoje"], ["plano", "Plano 10 km"], ["treinos", "Treinos"], ["fotos", "Fotos"]].map(([k, l]) => <button key={k} className={tab === k ? "on" : ""} onClick={() => { buzz(); setTab(k); }}>{l}</button>)}</div>
+      <div className="seg">{[["hoje", "Hoje"], ["evo", "Evolução"], ["plano", "Plano 10 km"], ["treinos", "Treinos"], ["fotos", "Fotos"]].map(([k, l]) => <button key={k} className={tab === k ? "on" : ""} onClick={() => { buzz(); setTab(k); }}>{l}</button>)}</div>
 
       {tab === "hoje" && <>
         {plan && <section className="card">
@@ -104,18 +120,26 @@ function Project25({ uid, settings, saveSettings, week, day, log, saveLog, say }
           <div className="tag" style={{ fontSize: 14, margin: "6px 0" }}>{T.how}</div>
           {todayRun ? <div className="pre-grid">
             <div><div className="lbl">Distância</div><b className={"num " + (todayRun.km >= 5 ? "okc" : "warn")}>{f1(todayRun.km)} km</b></div>
-            <div><div className="lbl">Tempo</div><b className="num">{todayRun.min ? `${Math.round(todayRun.min)} min` : "—"}</b></div>
-            <div><div className="lbl">Ritmo</div><b className="num">{pace(todayRun.km, todayRun.min)}</b></div>
+            <div><div className="lbl">Tempo</div><b className="num">{todayRun.min ? mmss(todayRun.min) : "—"}</b></div>
+            <div><div className="lbl">Pace</div><b className="num">{pace(todayRun.km, todayRun.min, todayRun.pace)}</b></div>
           </div> : null}
-          <div className="row" style={{ marginTop: 8, alignItems: "center" }}>
-            <input inputMode="decimal" placeholder="km" value={km} onChange={(e) => setKm(e.target.value)} style={{ width: 80 }} aria-label="Quilômetros" />
-            <input inputMode="decimal" placeholder="minutos" value={min} onChange={(e) => setMin(e.target.value)} style={{ width: 100 }} aria-label="Minutos" />
-            <button className="ok grow" disabled={!(parseFloat(km.replace(",", ".")) > 0)} onClick={() => {
-              const k = parseFloat(km.replace(",", ".")), m = parseFloat(min.replace(",", ".")) || 0; buzz(60);
-              saveLog({ checks: { _run: { km: k, min: m, at: new Date().toISOString() }, _cardio: { min: m, km: k, kcal: Math.round(k * 70) } } });
-              setKm(""); setMin(""); say(k >= 5 ? `✅ ${f1(k)} km! Dia ${n} cumprido` : `${f1(k)} km registrados (meta: 5)`);
-            }}>{todayRun ? "Atualizar" : "Salvar corrida"}</button>
+          <div className="lbl" style={{ marginTop: 10 }}>Registrar o dia</div>
+          <div className="runin">
+            <label>km<input inputMode="decimal" placeholder="5,04" value={km} onChange={(e) => setKm(e.target.value)} /></label>
+            <label>tempo<input inputMode="numeric" placeholder="39:38" value={min} onChange={(e) => setMin(e.target.value)} /></label>
+            <label>pace<input inputMode="numeric" placeholder="7:52" value={pc} onChange={(e) => setPc(e.target.value)} /></label>
           </div>
+          <div className="tag" style={{ fontSize: 12 }}>Copie do relógio ou da esteira. Preencha pelo menos 2 dos 3: o app calcula o que faltar.</div>
+          {(() => { let k = parseFloat(km.replace(",", ".")) || 0, m = toMinT(min), p = toMinT(pc);
+            if (!m && k && p) m = k * p; if (!k && m && p) k = Math.round((m / p) * 100) / 100; if (!p && k && m) p = m / k;
+            const ok = k > 0 && (m > 0 || p > 0);
+            return <>
+              {ok && <div className="tag" style={{ margin: "4px 0" }}>Vai salvar: <b>{f1(k)} km · {mmss(m)} · {mmss(p)}/km</b></div>}
+              <button className="ok big" disabled={!ok} onClick={() => {
+                buzz(60); saveLog({ checks: { _run: { km: k, min: Math.round(m * 100) / 100, pace: Math.round(p * 1000) / 1000, at: new Date().toISOString() }, _cardio: { min: Math.round(m), km: k, kcal: Math.round(k * 70) } } });
+                setKm(""); setMin(""); setPc(""); say(k >= 5 ? `✅ ${f1(k)} km a ${mmss(p)}/km! Dia ${n} cumprido` : `${f1(k)} km registrados (meta: 5)`);
+              }}>{todayRun ? "Atualizar o dia" : "Salvar corrida"}</button>
+            </>; })()}
         </section>}
         <section className="card">
           <div className="mh"><h3>🏋️ Treino de força</h3>{trainedToday && <span className="pill okc">feito ✓</span>}</div>
@@ -132,6 +156,31 @@ function Project25({ uid, settings, saveSettings, week, day, log, saveLog, say }
         </section>
         <section className="card"><h3>Regras para não se machucar</h3><ul className="sugg" style={{ fontSize: 13 }}>{P25_TIPS.map((t) => <li key={t}>{t}</li>)}</ul></section>
       </>}
+
+      {tab === "evo" && (() => {
+        const rows = days.map((d, i) => ({ d, n: i + 1, r: runOf(d) })).filter((x) => x.r?.km);
+        const pts = rows.map((x) => ({ n: x.n, v: x.r.pace || (x.r.min && x.r.min / x.r.km) })).filter((x) => x.v);
+        const best = pts.length ? Math.min(...pts.map((x) => x.v)) : null, far = rows.length ? Math.max(...rows.map((x) => x.r.km)) : null;
+        const dl = pts.length > 1 ? pts.at(-1).v - pts[0].v : null;
+        return <>
+          <section className="card">
+            <h3>Sua evolução na corrida</h3>
+            <div className="pre-grid">
+              <div><div className="lbl">Melhor pace</div><b className="num">{best ? mmss(best) : "—"}</b><span className="tag">/km</span></div>
+              <div><div className="lbl">Mais longe</div><b className="num">{far ? f1(far) : "—"}</b><span className="tag">km</span></div>
+              <div><div className="lbl">Pace vs dia 1</div><b className={"num " + (dl != null ? (dl < 0 ? "okc" : "warn") : "")}>{dl != null ? `${dl < 0 ? "−" : "+"}${mmss(Math.abs(dl))}` : "—"}</b><span className="tag">{dl != null && dl < 0 ? "mais rápido" : "/km"}</span></div>
+            </div>
+            <div className="lbl" style={{ marginTop: 8 }}>Pace por dia (mais alto = mais rápido)</div>
+            <RunChart pts={pts} />
+          </section>
+          <section className="card">
+            <h3>Diário de corrida</h3>
+            {rows.length ? <table><thead><tr><td className="tag">Dia</td><td className="tag">km</td><td className="tag">tempo</td><td className="tag">pace</td></tr></thead><tbody>
+              {[...rows].reverse().map((x) => <tr key={x.d}><td>{x.n} <span className="tag">{fmtDay(x.d, { day: "2-digit", month: "2-digit" })}</span></td><td className={"q " + (x.r.km >= 5 ? "okc" : "warn")}>{f1(x.r.km)}</td><td className="q">{x.r.min ? mmss(x.r.min) : "—"}</td><td className="q">{pace(x.r.km, x.r.min, x.r.pace)}</td></tr>)}
+            </tbody></table> : <div className="tag">Nenhuma corrida registrada ainda. Registre em <b>Hoje</b>.</div>}
+          </section>
+        </>;
+      })()}
 
       {tab === "plano" && <section className="card">
         <h3>Plano: de 5 km para 10 km em 25 dias</h3>
