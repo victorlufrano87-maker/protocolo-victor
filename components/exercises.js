@@ -162,47 +162,50 @@ function bodyData(week, day) {
   return { fat: fat?.v ?? skin?.v ?? null, lean: lean?.v ?? null, lag };
 }
 
-function ExPicker({ onPick, onClose }) {
-  const [q, setQ] = useState(""), [g, setG] = useState(null);
-  const norm = (t) => t.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
-  let list = LIBRARY;
+function ExPicker({ onPick, onClose, settings }) {
+  const [q, setQ] = useState(""), [g, setG] = useState(null), [lim, setLim] = useState(80);
+  const db = useExDB(), TR = settings?.supplies?._tr || {};
+  const norm = (t) => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  let list = [...LIBRARY, ...(db || []).map((x) => { const t = TR[x.img]; return t ? { ...x, n: t.n, trS: t.s } : x; })];
+  const mq = findMachines(q);
   if (g) list = list.filter((x) => x.g === g);
-  if (q.trim()) list = list.filter((x) => norm(`${x.n} ${x.g} ${x.pm.join(" ")}`).includes(norm(q)));
+  if (q.trim()) { const ks = norm(q).split(/\s+/); list = list.filter((x) => ks.every((k) => norm(`${x.n} ${x.en || ""} ${x.g} ${x.eq} ${x.pm.join(" ")}`).includes(k)) || mq.some((m) => machineMatch(m, x))); }
   return (
     <div className="sheet-bg" onClick={onClose}><div className="sheet" onClick={(e) => e.stopPropagation()} style={{ maxHeight: "85vh", overflow: "auto" }}>
       <div className="grab" />
       <div className="mh"><h2>Adicionar exercício</h2><button className="sm" onClick={onClose}>Fechar</button></div>
-      <input className="exsearch" placeholder="Buscar" value={q} onChange={(e) => setQ(e.target.value)} />
+      <input className="exsearch" placeholder="Buscar exercício, músculo ou aparelho" value={q} onChange={(e) => setQ(e.target.value)} />
       <div className="seg">{GROUPS_EX.map((x) => <button key={x} className={g === x ? "on" : ""} onClick={() => setG(g === x ? null : x)}>{x}</button>)}</div>
-      {list.map((x) => (
-        <button key={x.n} className="pick-row" onClick={() => { buzz(); onPick(x); }}>
-          <img src={`/ex/${x.img}.jpg`} alt="" loading="lazy" /><span><b>{x.n}</b><span className="tag">{x.g} · {x.eq}</span></span><span className="pick-add">+</span>
+      {list.slice(0, lim).map((x) => (
+        <button key={x.img + x.n} className="pick-row" onClick={() => { buzz(); onPick(x); }}>
+          <img src={imgSrc(x.img, 0, x.ext)} alt="" loading="lazy" /><span><b>{x.n}</b><span className="tag">{x.g} · {x.eq}</span></span><span className="pick-add">+</span>
         </button>
       ))}
+      {list.length > lim && <button className="more-btn" onClick={() => setLim(lim + 80)}>Mostrar mais ({list.length - lim})</button>}
     </div></div>
   );
 }
 
-function WorkoutEditor({ settings, saveSettings, week, onClose }) {
-  const ws = myWorkouts(settings);
+function WorkoutEditor({ settings, saveSettings, week, onClose, list: customList, onSaveList, title = "Meus treinos", hideSuggest = false }) {
+  const ws = customList ? customList.map((w, i) => ({ ...w, id: "ABCDEFG"[i] })) : myWorkouts(settings);
   const [open, setOpen] = useState(0), [pick, setPick] = useState(null), [showSug, setShowSug] = useState(false), [conf, setConf] = useState(null);
   const day = spNow().day, data = bodyData(week, day);
-  const save = (list) => { buzz(); saveSettings({ supplies: { ...settings.supplies, _workouts: list.map(({ id, ...w }) => w) }, times: { ...(settings.times || {}), divs: list.length, next: Math.min(+(settings.times?.next || 0), Math.max(0, list.length - 1)) } }); };
+  const save = (list) => { buzz(); if (onSaveList) return onSaveList(list.map(({ id, ...w }) => w)); saveSettings({ supplies: { ...settings.supplies, _workouts: list.map(({ id, ...w }) => w) }, times: { ...(settings.times || {}), divs: list.length, next: Math.min(+(settings.times?.next || 0), Math.max(0, list.length - 1)) } }); };
   const upd = (wi, fn) => save(ws.map((w, i) => (i === wi ? fn({ ...w, ex: [...w.ex] }) : w)));
   const hist = settings.supplies?._loadHist || {};
   const sug = suggestPlan(data), why = suggestWhy(data);
   const ask = (k, fn) => { if (conf === k) { setConf(null); fn(); } else { setConf(k); setTimeout(() => setConf(null), 4000); } };
   return (
     <>
-      <div className="mh"><button className="sm" onClick={onClose}>← Voltar</button><h2 style={{ margin: 0 }}>Meus treinos</h2><span /></div>
-      <section className="card now">
+      <div className="mh"><button className="sm" onClick={onClose}>← Voltar</button><h2 style={{ margin: 0 }}>{title}</h2><span /></div>
+      {!hideSuggest && <section className="card now">
         <div className="lbl now-lbl">✨ Sugestão do Claude</div>
         <div className="tag">Montada com seus dados: {data.fat != null ? `gordura ${String(data.fat).replace(".", ",")}%` : "sem % de gordura"}{data.lean ? ` · massa magra ${String(data.lean).replace(".", ",")} kg` : ""}{Object.keys(data.lag).length ? ` · medidas: ${Object.entries(data.lag).map(([k, v]) => `${{ braco: "braço", peito: "peito", ombro: "ombros" }[k]} ${v ? "atrás" : "no ritmo"}`).join(", ")}` : " · medidas: registre 2 segundas para eu ajustar"}.</div>
         <ul className="sugg" style={{ fontSize: 13 }}>{why.map((t) => <li key={t}>{t}</li>)}</ul>
         <button className="sm" onClick={() => setShowSug(!showSug)}>{showSug ? "Esconder" : "Ver os 5 treinos sugeridos"}</button>
         {showSug && sug.map((w, i) => <div key={i} className="tag" style={{ margin: "6px 0" }}><b>{"ABCDE"[i]} · {w.name}:</b> {w.ex.map((e) => `${e.n.split(" (")[0]} ${e.s}×${e.r}`).join(" · ")}</div>)}
         <button className={conf === "sug" ? "ok big" : "pri"} onClick={() => ask("sug", () => { save(sug); setOpen(0); })}>{conf === "sug" ? "Toque de novo: troca seus treinos atuais" : "Usar a sugestão"}</button>
-      </section>
+      </section>}
 
       {ws.map((w, wi) => (
         <div key={wi} className="card">
@@ -215,7 +218,7 @@ function WorkoutEditor({ settings, saveSettings, week, onClose }) {
               const nl = nextLoad(hist[e.n], settings.supplies?._exHist?.[e.n], parseInt(String(e.r)));
               return (
                 <div key={ei} className="ed-row">
-                  <img src={`/ex/${e.img}.jpg`} alt="" />
+                  <img src={imgSrc(e.img, 0, e.ext)} alt="" />
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <b style={{ fontSize: 14 }}>{e.fin && <span className="supl">FINAL</span>}{e.n}</b>
                     <div className="ed-nums">
@@ -234,14 +237,14 @@ function WorkoutEditor({ settings, saveSettings, week, onClose }) {
               );
             })}
             <button className="pri" onClick={() => setPick(wi)}>+ Adicionar exercício</button>
-            {ws.length > 1 && <button className="link" onClick={() => ask("del" + wi, () => { save(ws.filter((_, i) => i !== wi)); setOpen(null); })}>{conf === "del" + wi ? "Toque de novo para excluir o treino" : "Excluir este treino"}</button>}
+            {(ws.length > 1 || customList) && <button className="link" onClick={() => ask("del" + wi, () => { save(ws.filter((_, i) => i !== wi)); setOpen(null); })}>{conf === "del" + wi ? "Toque de novo para excluir o treino" : "Excluir este treino"}</button>}
           </>}
         </div>
       ))}
       {ws.length < 7 && <button className="more-btn" onClick={() => { save([...ws, { name: "Novo treino", ex: [] }]); setOpen(ws.length); }}>+ Novo treino</button>}
-      {settings.supplies?._workouts?.length > 0 && <button className="link" onClick={() => ask("reset", () => saveSettings({ supplies: { ...settings.supplies, _workouts: null }, times: { ...(settings.times || {}), divs: 5 } }))}>{conf === "reset" ? "Toque de novo para voltar ao treino original" : "Voltar ao treino original"}</button>}
+      {!customList && settings.supplies?._workouts?.length > 0 && <button className="link" onClick={() => ask("reset", () => saveSettings({ supplies: { ...settings.supplies, _workouts: null }, times: { ...(settings.times || {}), divs: 5 } }))}>{conf === "reset" ? "Toque de novo para voltar ao treino original" : "Voltar ao treino original"}</button>}
       <div className="tag" style={{ fontSize: 12, marginTop: 8 }}>Tudo é salvo na hora. A ordem dos treinos (A, B, C...) segue a lista.</div>
-      {pick != null && <ExPicker onClose={() => setPick(null)} onPick={(x) => { upd(pick, (w) => { const fin = w.ex.findIndex((e) => e.fin); const it = fromLib(x); if (fin >= 0 && !it.fin) w.ex.splice(fin, 0, it); else w.ex.push(it); return w; }); setPick(null); }} />}
+      {pick != null && <ExPicker settings={settings} onClose={() => setPick(null)} onPick={(x) => { upd(pick, (w) => { const fin = w.ex.findIndex((e) => e.fin); const it = fromLib(x); if (fin >= 0 && !it.fin) w.ex.splice(fin, 0, it); else w.ex.push(it); return w; }); setPick(null); }} />}
     </>
   );
 }

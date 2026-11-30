@@ -14,6 +14,7 @@ const Shopping = dynamic(() => import("@/components/plan").then((m) => m.Shoppin
 const TrainTab = dynamic(() => import("@/components/train").then((m) => m.TrainTab), { ssr: false, loading: () => <p role="status">Carregando…</p> });
 const ExLibrary = dynamic(() => import("@/components/exercises").then((m) => m.ExLibrary), { ssr: false, loading: () => <p role="status">Carregando…</p> });
 const DayPlanner = dynamic(() => import("@/components/train").then((m) => m.DayPlanner), { ssr: false, loading: () => <p role="status">Carregando…</p> });
+const Project25 = dynamic(() => import("@/components/project25").then((m) => m.Project25), { ssr: false, loading: () => <p role="status">Carregando…</p> });
 const HealthTab = dynamic(() => import("@/components/health").then((m) => m.HealthTab), { ssr: false, loading: () => <p role="status">Carregando…</p> });
 
 function Home() {
@@ -199,6 +200,7 @@ function App({ uid }) {
       {tab === "prog" && <Progress {...{ uid, week, day, settings, saveLog }} />}
       {tab === "treino" && <TrainTab {...{ log, saveLog, settings, saveSettings, week, day }} />}
       {tab === "exer" && <><DayPlanner {...{ settings, saveSettings, log, saveLog, day, say }} /><ExLibrary {...{ settings, saveSettings }} /></>}
+      {tab === "p25" && <Project25 {...{ uid, settings, saveSettings, week, day, log, saveLog, say }} />}
       {tab === "saude" && <HealthTab {...{ week, day, uid, saveLog, say }} />}
       {tab === "compras" && <Shopping {...{ settings, saveSettings, say }} />}
       {tab === "plano" && <>
@@ -213,7 +215,7 @@ function App({ uid }) {
       {party && <Confetti />}
 
       <nav>
-        {[["hoje", "Hoje", "today"], ["treino", "Treino", "dumbbell"], ["exer", "Exercícios", "search"], ["saude", "Saúde", "heart"], ["prog", "Progresso", "prog"], ["plano", "Plano", "plan"]].map(([k, l, ic]) =>
+        {[["hoje", "Hoje", "today"], ["p25", "Projeto", "flame"], ["treino", "Treino", "dumbbell"], ["exer", "Exercícios", "search"], ["saude", "Saúde", "heart"], ["prog", "Progresso", "prog"], ["plano", "Plano", "plan"]].map(([k, l, ic]) =>
           <button key={k} className={tab === k ? "on" : ""} onClick={() => { setTab(k); scrollTo(0, 0); }}>
             <span className="nav-ic"><Icon n={ic} s={22} />{k === "plano" && shopCount > 0 && <i className="badge">{shopCount}</i>}</span><span>{l}</span></button>)}
       </nav>

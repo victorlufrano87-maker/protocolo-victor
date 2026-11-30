@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { EXMETA } from "@/lib/exmeta";
 import { LIBRARY, subOf } from "@/lib/library";
 import { myWorkouts, nextLoad, fromLib } from "@/lib/builder";
-import { spNow, fmtDay } from "@/lib/supabase";
+import { spNow, fmtDay, exImg } from "@/lib/supabase";
 import { buzz, Icon } from "@/components/shared";
 import { BodyMap } from "@/components/exercise-map";
 
@@ -115,8 +115,8 @@ function Gym({ w: w0, checks, saveLog, settings, saveSettings, onClose, onDone }
               if (wi >= 0) { const old = ws[wi].ex[e.k]; ws[wi].ex[e.k] = fromLib(alt, { s: old.s, r: old.r, rest: old.rest, ...(old.fin ? { fin: true } : {}) }); saveSettings({ supplies: { ...settings.supplies, _workouts: ws } }); }
               setSwapOpen(false); }} />}
           {e.img && <div className="exd-photos">
-            <figure><img src={`/ex/${e.img}.jpg`} alt={`${e.n}: posição 1`} /><figcaption>1 · início</figcaption></figure>
-            <figure><img src={`/ex/${e.img}_1.jpg`} alt={`${e.n}: posição 2`} onError={(ev) => { ev.currentTarget.parentElement.style.display = "none"; }} /><figcaption>2 · fim</figcaption></figure>
+            <figure><img src={exImg(e.img, 0, e.ext)} alt={`${e.n}: posição 1`} /><figcaption>1 · início</figcaption></figure>
+            <figure><img src={exImg(e.img, 1, e.ext)} alt={`${e.n}: posição 2`} onError={(ev) => { ev.currentTarget.parentElement.style.display = "none"; }} /><figcaption>2 · fim</figcaption></figure>
           </div>}
           <div className="exd-mid">
             {meta && <div style={{ width: 120, flex: "none" }}><BodyMap pm={meta.pm} sm={meta.sm} /></div>}
@@ -170,7 +170,7 @@ function Gym({ w: w0, checks, saveLog, settings, saveSettings, onClose, onDone }
                 <span className="gx-n num">{i + 1}</span>
                 <span style={{ flex: 1, minWidth: 0 }}>{e.fin && <span className="supl">FINAL</span>}<b>{e.n}</b><div className="tag">{e.r === "20 min" ? "20 min" : `${e.s} séries × ${e.r}${/s|lado/.test(String(e.r)) ? "" : " reps"}`}{e.rest ? ` · descanso ${e.rest}s` : ""}{e.load ? ` · ${e.load}` : ""}</div></span>
               </button>
-              {tip === i && <div className="gx-tip">{e.img && <img className="gx-img" src={`/ex/${e.img}.jpg`} alt={e.n} loading="lazy" />}{e.tip}</div>}
+              {tip === i && <div className="gx-tip">{e.img && <img className="gx-img" src={exImg(e.img, 0, e.ext)} alt={e.n} loading="lazy" />}{e.tip}</div>}
               <div className="row">
                 <div className="dots">{Array.from({ length: e.s }, (_, k) => <i key={k} className={k < n ? "on" : ""} />)}</div>
                 <input inputMode="decimal" placeholder="kg" value={loads[e.n] ?? ""} onChange={(ev) => setLoad(e, ev.target.value)} style={{ width: 70 }} aria-label="Carga usada" />
@@ -197,7 +197,7 @@ function SwapEx({ e, onClose, onToday, onAlways }) {
       <div className="tag">Mesmo músculo{sub ? ` (${cur.g.toLowerCase()} ${sub})` : ""} primeiro. Séries e repetições continuam as mesmas.</div>
       {alts.slice(0, 10).map((x, i) => (
         <div key={x.n} className="pick-row" style={{ cursor: "default" }}>
-          <img src={`/ex/${x.img}.jpg`} alt="" loading="lazy" />
+          <img src={exImg(x.img, 0, x.ext)} alt="" loading="lazy" />
           <span><b>{x.n}</b><span className="tag">{x.eq}{sub && subOf(x) === sub ? " · mesma parte ✓" : ""}</span></span>
           <span style={{ display: "flex", flexDirection: "column", gap: 4 }}><button className="sm pri" onClick={() => onToday(x)}>Só hoje</button><button className="sm" onClick={() => onAlways(x)}>Sempre</button></span>
         </div>
