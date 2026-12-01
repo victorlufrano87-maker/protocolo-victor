@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import dynamic from "next/dynamic";
 import { supabase, spNow, addDays, fmtDay } from "@/lib/supabase";
 import { compress } from "@/lib/photos";
-import { P25_DAYS, RUN_TYPES, RUN_PLAN, PHOTO_DAYS, POSES, P25_TIPS } from "@/lib/project25";
+import { P25_DAYS, RUN_TYPES, RUN_PLAN, PHOTO_DAYS, POSES, P25_TIPS, P25_PRESETS } from "@/lib/project25";
 import { buzz, Icon } from "@/components/shared";
 
 const Gym = dynamic(() => import("@/components/gym").then((m) => m.Gym), { ssr: false });
@@ -55,6 +55,12 @@ function Project25({ uid, settings, saveSettings, week, day, log, saveLog, say }
   const [gym, setGym] = useState(null), [edit, setEdit] = useState(false);
   const saveP = (o) => saveSettings({ supplies: { ...settings.supplies, _p25: { ...P, ...o } } });
   useEffect(() => { if (P.start) listP25(uid).then(setPhotos).catch(() => setPhotos([])); }, [uid, P.start]);
+  // treinos que o Victor mandou por foto: entram uma vez
+  useEffect(() => {
+    const add = P25_PRESETS.filter((x) => !(P.presets || {})[x.key]);
+    if (!add.length || !settings.user_id) return;
+    saveP({ workouts: [...(P.workouts || []), ...add.map(({ name, ex, sug }) => ({ name, ex, sug }))], presets: { ...(P.presets || {}), ...Object.fromEntries(add.map((x) => [x.key, true])) } });
+  }, [settings.user_id]);
 
   if (!P.start) {
     const tm = addDays(day, 1);
@@ -198,7 +204,17 @@ function Project25({ uid, settings, saveSettings, week, day, log, saveLog, say }
       {tab === "treinos" && <section className="card">
         <div className="mh"><h3>Treinos do projeto</h3><button className="sm pri" onClick={() => setEdit(true)}>✏️ Montar / editar</button></div>
         <div className="tag" style={{ fontSize: 13 }}>Monte seus treinos com <b>todos os exercícios da biblioteca</b> (busca por nome, músculo ou aparelho). Dica para secar: treino de força 4–5×/semana, antes da corrida.</div>
-        {ws.map((w, i) => <div key={i} className="p25-row"><span className="gx-n num">{"ABCDEFG"[i]}</span><div style={{ flex: 1 }}><b>{w.name}</b><div className="tag" style={{ fontSize: 12 }}>{w.ex.map((e) => `${e.n} ${e.s}×${e.r}`).join(" · ") || "sem exercícios"}</div></div><button className="sm" onClick={() => setGym({ ...w, id: "P" + "ABCDEFG"[i] })}>▶</button></div>)}
+        {ws.map((w, i) => <div key={i}>
+          <div className="p25-row"><span className="gx-n num">{"ABCDEFG"[i]}</span><div style={{ flex: 1 }}><b>{w.name}</b><div className="tag" style={{ fontSize: 12 }}>{w.ex.map((e) => `${e.n} ${e.s}×${e.r}`).join(" · ") || "sem exercícios"}</div></div><button className="sm" onClick={() => setGym({ ...w, id: "P" + "ABCDEFG"[i] })}>▶</button></div>
+          {w.sug?.length > 0 && <div className="p25-sug"><div className="lbl">💡 Aparelhos que você pode incluir</div>
+            {w.sug.map(([img, n, why]) => { const has = w.ex.some((e) => e.img === img); return (
+              <div key={img} className="pick-row" style={{ cursor: "default" }}>
+                <img src={`/ex/${img}.jpg`} alt="" loading="lazy" />
+                <span><b>{n}</b><span className="tag" style={{ fontSize: 12 }}>{why}</span></span>
+                <button className="sm" disabled={has} onClick={() => { buzz(); const ex = [...w.ex]; const fin = ex.findIndex((e) => e.fin); const it = { img, n, s: 3, r: "10-12", rest: 75, tip: why }; if (fin >= 0) ex.splice(fin, 0, it); else ex.push(it); saveP({ workouts: ws.map((x, j) => (j === i ? { ...x, ex } : x)) }); say(`${n} adicionado`); }}>{has ? "✓" : "+"}</button>
+              </div>); })}
+          </div>}
+        </div>)}
         {!ws.length && <button className="pri big" onClick={() => setEdit(true)}>Montar meu primeiro treino</button>}
         {!ws.length && (settings.supplies?._workouts?.length > 0) && <button className="sm" onClick={() => saveP({ workouts: settings.supplies._workouts })}>Copiar meus treinos atuais para cá</button>}
       </section>}

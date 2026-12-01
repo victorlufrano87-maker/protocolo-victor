@@ -323,3 +323,4 @@ details>summary{cursor:pointer;min-height:44px;display:flex;align-items:center}
 .p25-cmp{display:grid;grid-template-columns:1fr 1fr;gap:6px}.p25-cmp figure{margin:0;position:relative}.p25-cmp img{width:100%;aspect-ratio:3/4;object-fit:cover;border-radius:10px}
 .p25-cmp figcaption{position:absolute;left:6px;top:6px;background:rgba(0,0,0,.65);color:#fff;font-size:12px;padding:2px 8px;border-radius:999px}
 .runin{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:6px 0}.runin label{display:flex;flex-direction:column;font-size:12px;color:var(--mute);gap:3px}.runin input{width:100%;font-size:18px;text-align:center}
+.p25-sug{background:var(--card2);border-radius:12px;padding:8px;margin:4px 0 10px}
