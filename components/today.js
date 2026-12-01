@@ -14,6 +14,7 @@ const Gym = dynamic(() => import("@/components/gym").then((m) => m.Gym), { ssr: 
 
 function Today({ uid, log, saveLog, settings, saveSettings, week, day, now, setSwapFor, say }) {
   const T = settings.times || {};
+  const dietOn = !!settings.supplies?._dietOn; // dieta escondida: o Victor anota no papel
   const WS = myWorkouts(settings);
   const checks = log.checks || {};
   const merge = checks._merge || {};
@@ -85,7 +86,7 @@ function Today({ uid, log, saveLog, settings, saveSettings, week, day, now, setS
   return (
     <>
       <PushBanner />
-      {missedList.length > 0 && (() => {
+      {dietOn && missedList.length > 0 && (() => {
         const tgt = main.find((x) => !done(x) && !merge[x.id] && !missed(x));
         return (
           <section className="card missed">
@@ -149,21 +150,21 @@ function Today({ uid, log, saveLog, settings, saveSettings, week, day, now, setS
       </Fold>
       </>}
       {wd === 0 && <CardioCard checks={checks} saveLog={saveLog} say={say} />}
-      {focus ? <NowCard m={focus} time={tOf(focus)} now={now} checks={checks} swaps={log.swaps || {}} toggle={toggle} markAll={markAll} setSwapFor={setSwapFor}
+      {!dietOn ? null : focus ? <NowCard m={focus} time={tOf(focus)} now={now} checks={checks} swaps={log.swaps || {}} toggle={toggle} markAll={markAll} setSwapFor={setSwapFor}
           extras={extrasFor(focus)} target={focus} freeBlocked={freeUsedOn} onFree={() => useFree(focus)}
           onOut={(m) => { const c = { _out: { ...(checks._out || {}), [m.id]: true } }; m.items.forEach((_, i) => { c[`${m.id}-${i}`] = true; }); saveLog({ checks: c }); }}
           onWhey={(m) => { const c = { _whey: { ...(checks._whey || {}), [m.id]: true } }; m.items.forEach((it, i) => { if (!it.sup) c[`${m.id}-${i}`] = true; }); saveLog({ checks: c }); say("Registrado: só whey"); }}
           onSnooze={(m) => { const at = Math.max(now, toMin(tOf(m))) + 15; saveLog({ checks: { _snooze: { ...(checks._snooze || {}), [m.id]: at } } }); say(`Te lembro às ${fmtHM(at)}`); }} />
         : <div className="card complete"><h2>Dieta do dia completa</h2><div className="tag">Todas as refeições marcadas. Confira água e suplementos abaixo.</div></div>}
-      <FoodPhoto checks={checks} saveLog={saveLog} say={say} mealName={focus?.name} />
-      {checks._burn && (() => { const b = checks._burn, tot = (b.ativa || 0) + (b.repouso || 0), eat = (checks._foods || []).reduce((a, f) => a + (f.total?.kcal || 0), 0) || KCAL_GOAL;
+      {dietOn && <FoodPhoto checks={checks} saveLog={saveLog} say={say} mealName={focus?.name} />}
+      {checks._burn && (() => { const b = checks._burn, tot = (b.ativa || 0) + (b.repouso || 0), eat = (checks._foods || []).reduce((a, f) => a + (f.total?.kcal || 0), 0) || KCAL_GOAL; const showBal = dietOn;
         return <section className="card"><div className="mh"><h3>⌚ Apple Watch</h3><span className="tag">atualizado {spNowTime(b.at)}</span></div>
           <div className="pre-grid">
             <div><div className="lbl">Ativas</div><b className="num">{b.ativa} kcal</b><span className="tag">meta 500</span></div>
             <div><div className="lbl">Total gasto</div><b className="num">{tot ? tot.toLocaleString("pt-BR") : "—"}</b><span className="tag">ativas + repouso</span></div>
             <div><div className="lbl">Passos</div><b className="num">{(b.passos || 0).toLocaleString("pt-BR")}</b><span className="tag">meta 8.000</span></div>
           </div>
-          {tot > 0 && <div className="tag" style={{ fontSize: 12 }}>Balanço do dia: comendo ~{eat.toLocaleString("pt-BR")} − gastando ~{tot.toLocaleString("pt-BR")} = <b>{(eat - tot > 0 ? "+" : "") + (eat - tot).toLocaleString("pt-BR")} kcal</b> {eat - tot < 0 ? "(déficit ✓)" : "(superávit)"}. O Watch costuma superestimar um pouco.</div>}
+          {showBal && tot > 0 && <div className="tag" style={{ fontSize: 12 }}>Balanço do dia: comendo ~{eat.toLocaleString("pt-BR")} − gastando ~{tot.toLocaleString("pt-BR")} = <b>{(eat - tot > 0 ? "+" : "") + (eat - tot).toLocaleString("pt-BR")} kcal</b> {eat - tot < 0 ? "(déficit ✓)" : "(superávit)"}. O Watch costuma superestimar um pouco.</div>}
         </section>; })()}
       <section className="card quick">
         <button onClick={() => { buzz(); saveLog({ water_ml: log.water_ml + 250 }); }}><span className="lbl">Água · toque +250</span><b className="num">{(log.water_ml / 1000).toFixed(1).replace(".", ",")}/2,6 L</b></button>
@@ -191,7 +192,7 @@ function Today({ uid, log, saveLog, settings, saveSettings, week, day, now, setS
       {!viewing && <DailyPhotos uid={uid} day={day} say={say} />}
       </>}
       {gym && <Gym w={gym} checks={checks} saveLog={saveLog} settings={settings} saveSettings={saveSettings} onClose={() => setGym(null)} onDone={() => { setGym(null); workoutDone(); }} />}
-      <button className="more-btn" onClick={() => setMore(!more)}>{more ? "Mostrar menos ▲" : "Ver mais: semana, peso, água, cafeína, dia completo ▼"}</button>
+      <button className="more-btn" onClick={() => setMore(!more)}>{more ? "Mostrar menos ▲" : `Ver mais: semana, peso, água, cafeína${dietOn ? ", dia completo" : ""} ▼`}</button>
       {more && <>
       {wd !== 0 && <CardioCard checks={checks} saveLog={saveLog} say={say} />}
       {(() => {
@@ -200,14 +201,14 @@ function Today({ uid, log, saveLog, settings, saveSettings, week, day, now, setS
         const good = ds.filter((d) => dayScore(week[d]) >= 90).length, tr = ds.filter((d) => week[d]?.workout_at).length;
         return (
           <div className="goals">
-            <div><span className="lbl">Dieta 90%+</span><b className="num">{good}/7</b><i className="gbar"><i style={{ width: `${(good / 7) * 100}%` }} /></i></div>
+            {dietOn && <div><span className="lbl">Dieta 90%+</span><b className="num">{good}/7</b><i className="gbar"><i style={{ width: `${(good / 7) * 100}%` }} /></i></div>}
             <div><span className="lbl">Treinos</span><b className="num">{tr}/5</b><i className="gbar"><i style={{ width: `${Math.min(tr / 5, 1) * 100}%` }} /></i></div>
           </div>
         );
       })()}
       {(() => {
         const allDone = main.every((m) => done(m)) && log.water_ml >= WATER_GOAL;
-        if (allDone) return null;
+        if (allDone || !dietOn) return null;
         return <section className="card">
           <div className="mh"><h3>Seguiu o PDF hoje?</h3></div>
           <div className="tag" style={{ fontSize: 12 }}>Marca todas as refeições, suplementos e 2,6 L de água de uma vez. Use só se cumpriu mesmo: é isso que entra no seu progresso.</div>
@@ -310,7 +311,7 @@ function Today({ uid, log, saveLog, settings, saveSettings, week, day, now, setS
       </section>
       </Fold>
       {/* Linha do dia */}
-      <section className="card">
+      {dietOn && <section className="card">
         <h3>Dia completo</h3>
         <div className="timeline">
           {meals.map((m) => {
@@ -349,7 +350,7 @@ function Today({ uid, log, saveLog, settings, saveSettings, week, day, now, setS
             );
           })}
         </div>
-      </section>
+      </section>}
       {/* Semana */}
       <section className="card">
         <div className="mh"><h3>Semana</h3><span className="tag">verde = 100% · contorno laranja = livre</span></div>

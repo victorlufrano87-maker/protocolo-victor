@@ -131,7 +131,7 @@ export async function GET(req) {
       if (water < WATER_GOAL) lines.push(`Água: faltam ${WATER_GOAL - water} ml`);
       if (missSup.length) lines.push(`Suplementos pendentes: ${missSup.join(", ")}`);
       const missMeal = MEALS.filter((m) => !m.workout && checks._free !== m.id && !mealIsDone(log || {}, m) && toMin(tOf(m)) < min).map((m) => m.name);
-      if (missMeal.length) lines.push(`Refeições não marcadas: ${missMeal.join(", ")}`);
+      if (missMeal.length && st?.supplies?._dietOn) lines.push(`Refeições não marcadas: ${missMeal.join(", ")}`);
       const lowS = SUPPLIES.map((x) => [x, stockLeft(x, st?.supplies?._stock?.[x.id], day)]).filter(([, r]) => r && r.days <= 5).map(([x]) => x.name);
       if (lowS.length) lines.push(`Acabando: ${lowS.join(", ")}`);
       if (!lines.length) lines.push("Tudo cumprido. Bom descanso!");
@@ -145,14 +145,14 @@ export async function GET(req) {
     }
 
     // marmitas acabando (19:00)
-    if (inWin(min, 19 * 60)) {
+    if (st?.supplies?._dietOn && inWin(min, 19 * 60)) {
       const prep = st?.supplies?._prep || {};
       const low = PREP.filter((p) => prep[p.id] !== undefined && prep[p.id] <= 2);
       if (low.length) msgs.push(["marmitas", "Marmitas acabando", low.map((p) => `${p.name}: ${prep[p.id]}`).join("\n") + "\nProgramar cozinhar amanhã."]);
     }
 
     // compras da semana (sábado 09:00)
-    if (wd === 6 && inWin(min, 9 * 60)) {
+    if (st?.supplies?._dietOn && wd === 6 && inWin(min, 9 * 60)) {
       const extra = (st?.supplies?._shop || []).filter((n) => !WEEK_BASIC.includes(n));
       const lowStock = SUPPLIES.map((s) => [s, stockLeft(s, st?.supplies?._stock?.[s.id], day)]).filter(([, r]) => r && r.days <= 10).map(([s]) => s.name);
       msgs.push(["compras", "Compras da semana", `Básico: frango 2,8 kg, arroz 1 kg, feijão, aveia, pão integral, requeijão, frutas, folhas.${extra.length ? `\nNa lista: ${extra.slice(0, 6).join(", ")}` : ""}${lowStock.length ? `\nAcabando: ${lowStock.join(", ")}` : ""}\nAba Compras → "Adicionar compra básica da semana".`]);
@@ -177,7 +177,7 @@ export async function GET(req) {
     }
 
     // só o essencial: refeição na hora, pré-treino, treino, pós-treino, resumo das 20h e pesagem/medidas de segunda
-    const KEEP = /^(m\d-on|m\d-snz|pt-on|pre|treino|pt-late|noite|pesar|medir)/;
+    const KEEP = st?.supplies?._dietOn ? /^(m\d-on|m\d-snz|pt-on|pre|treino|pt-late|noite|pesar|medir)/ : /^(pre|treino|noite|pesar|medir)/;
     for (const [k, title, body] of msgs.filter(([k]) => KEEP.test(k))) {
       const key = `${day}:${k}`;
       sent += await deliverPush({ db, uid, key, subscriptions: subs.filter((x) => x.user_id === uid),

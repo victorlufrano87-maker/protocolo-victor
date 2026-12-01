@@ -180,7 +180,7 @@ function App({ uid }) {
   return (
     <div className="wrap">
       <header className="top">
-        <Ring pct={s} />
+        {settings.supplies?._dietOn && <Ring pct={s} />}
         <div style={{ minWidth: 0 }}>
           <div className="daynav">
             <button aria-label="Dia anterior" onClick={() => setViewDay(addDays(day, -1) < addDays(today, -6) ? day : addDays(day, -1))}>‹</button>
@@ -189,7 +189,7 @@ function App({ uid }) {
           </div>
           <h1>Tropa do Batata</h1>
           <a href="/treino" className="tag">Treino personalizado e convites →</a>
-          <div className="tag">{s === 100 ? "Dia 100% cumprido" : `Dia ${Math.max(1, Math.round((new Date(day + "T12:00:00Z") - new Date((settings.times?.start || "2026-10-09") + "T12:00:00Z")) / 864e5) + 1)} do protocolo · ~1.990 kcal · 199 g PTN`}</div>
+          <div className="tag">{settings.supplies?._dietOn && s === 100 ? "Dia 100% cumprido" : `Dia ${Math.max(1, Math.round((new Date(day + "T12:00:00Z") - new Date((settings.times?.start || "2026-10-09") + "T12:00:00Z")) / 864e5) + 1)} do protocolo${settings.supplies?._dietOn ? " · ~1.990 kcal · 199 g PTN" : ""}`}</div>
         </div>
       </header>
 
@@ -204,7 +204,7 @@ function App({ uid }) {
       {tab === "saude" && <HealthTab {...{ week, day, uid, saveLog, say }} />}
       {tab === "compras" && <Shopping {...{ settings, saveSettings, say }} />}
       {tab === "plano" && <>
-        <div className="seg">{[["plano", "Plano"], ["compras", `Compras${shopCount ? ` (${shopCount})` : ""}`]].map(([k, l]) => <button key={k} className={(planSub || "plano") === k ? "on" : ""} onClick={() => setPlanSub(k)}>{l}</button>)}</div>
+        <div className="seg">{[["plano", "Plano"], ...(settings.supplies?._dietOn ? [["compras", `Compras${shopCount ? ` (${shopCount})` : ""}`]] : [])].map(([k, l]) => <button key={k} className={(planSub || "plano") === k ? "on" : ""} onClick={() => setPlanSub(k)}>{l}</button>)}</div>
         {(planSub || "plano") === "plano" ? <Plan {...{ uid, settings, saveSettings, today, say }} /> : <Shopping {...{ settings, saveSettings, say }} />}
       </>}
 

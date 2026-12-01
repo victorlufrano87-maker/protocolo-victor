@@ -27,13 +27,18 @@ function Plan({ uid, settings, saveSettings, today, say }) {
   const left = settings.update_date ? Math.round((new Date(settings.update_date) - new Date(spNow().day)) / 864e5) : null;
   const setT = (k, v) => saveSettings({ times: { ...T, [k]: v } });
   const divs = +(T.divs || 5);
+  const dietOn = !!settings.supplies?._dietOn;
 
   return (
     <>
       <div className="card">
+        <div className="mh"><h2>Dieta no app</h2><label className="switch"><input id="diet-on" type="checkbox" checked={dietOn} onChange={(e) => saveSettings({ supplies: { ...settings.supplies, _dietOn: e.target.checked } })} /><span /></label></div>
+        <div className="tag">{dietOn ? "Refeições, compras, marmitas e avisos de refeição aparecem no app." : "Desligada: você anota a dieta no papel. Água, suplementos e treino continuam."}</div>
+      </div>
+      <div className="card">
         <h2>Horários</h2>
         <div className="tag">As notificações seguem estes horários.</div>
-        {MEALS.filter((m) => !m.workout).map((m) => (
+        {dietOn && MEALS.filter((m) => !m.workout).map((m) => (
           <div key={m.id} className="mh"><span>{m.name}</span><input id={"tm-" + m.id} type="time" value={T[m.id] || m.time} onChange={(e) => setT(m.id, e.target.value)} /></div>
         ))}
         <div className="mh"><span>Treino</span><input id="tm-treino" type="time" value={T.treino || "21:00"} onChange={(e) => setT("treino", e.target.value)} /></div>
@@ -46,7 +51,7 @@ function Plan({ uid, settings, saveSettings, today, say }) {
           <label className="switch"><input id="we-on" type="checkbox" checked={!!T.we_on} onChange={(e) => setT("we_on", e.target.checked)} /><span /></label></div>
         <div className="tag">{T.we_on ? "Sábado e domingo usam estes horários (avisos também)." : "Ligue para usar horários diferentes no sábado e domingo."}</div>
         {T.we_on && <>
-          {MEALS.filter((m) => !m.workout).map((m) => (
+          {dietOn && MEALS.filter((m) => !m.workout).map((m) => (
             <div key={m.id} className="mh"><span>{m.name}</span><input id={"we-" + m.id} type="time" value={T["we_" + m.id] || T[m.id] || m.time} onChange={(e) => setT("we_" + m.id, e.target.value)} /></div>
           ))}
           <div className="mh"><span>Treino</span><input id="we-treino" type="time" value={T.we_treino || T.treino || "21:00"} onChange={(e) => setT("we_treino", e.target.value)} /></div>
@@ -101,7 +106,7 @@ function Plan({ uid, settings, saveSettings, today, say }) {
         ))}
       </div>
 
-      <SubsTable />
+      {dietOn && <SubsTable />}
 
       <div className="card">
         <h2>Regras do plano</h2>
@@ -191,7 +196,7 @@ function Shopping({ settings, saveSettings, say }) {
 
       <button onClick={() => { const add = WEEK_BASIC.filter((n) => !list.includes(n)); save([...list, ...add]); buzz(30); say(add.length ? `${add.length} itens da semana adicionados` : "A lista da semana já está aí"); }}>+ Adicionar compra básica da semana</button>
 
-      <Prep {...{ settings, saveSettings, say }} />
+      {dietOn && <Prep {...{ settings, saveSettings, say }} />}
 
       <div className="tag">O que acabou? Toque para pôr na lista (toque de novo para tirar).</div>
       <Quick title="Suplementos" items={SUP_ITEMS} />
