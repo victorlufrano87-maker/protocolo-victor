@@ -15,6 +15,8 @@ const f1 = (v) => String(Math.round(v * 100) / 100).replace(".", ",");
 const mmss = (v) => { if (!v) return "—"; let m = Math.floor(v), s = Math.round((v - m) * 60); if (s === 60) { m++; s = 0; } return `${m}:${String(s).padStart(2, "0")}`; };
 const pace = (km, min, p) => { const v = p || (km && min ? min / km : 0); return v ? `${mmss(v)}/km` : "—"; };
 // "39:38" → 39,63 min · "40" → 40 min · "1:02:10" → 62,17 min
+// teclado numérico do iPhone não tem ":" → digita 2233 e vira 22:33 sozinho
+const autoColon = (v) => { const d = String(v).replace(/\D/g, "").slice(0, 6); if (d.length < 3) return d; if (d.length <= 4) return `${d.slice(0, -2)}:${d.slice(-2)}`; return `${d.slice(0, -4)}:${d.slice(-4, -2)}:${d.slice(-2)}`; };
 const toMinT = (t) => { const x = String(t || "").trim().replace(",", "."); if (!x) return 0; const p = x.split(":").map(Number); if (p.some(isNaN)) return 0;
   return p.length === 3 ? p[0] * 60 + p[1] + p[2] / 60 : p.length === 2 ? p[0] + p[1] / 60 : p[0]; };
 function RunChart({ pts }) {
@@ -126,10 +128,10 @@ function Project25({ uid, settings, saveSettings, week, day, log, saveLog, say }
           <div className="lbl" style={{ marginTop: 10 }}>Registrar o dia</div>
           <div className="runin">
             <label>km<input inputMode="decimal" placeholder="5,04" value={km} onChange={(e) => setKm(e.target.value)} /></label>
-            <label>tempo<input inputMode="numeric" placeholder="39:38" value={min} onChange={(e) => setMin(e.target.value)} /></label>
-            <label>pace<input inputMode="numeric" placeholder="7:52" value={pc} onChange={(e) => setPc(e.target.value)} /></label>
+            <label>tempo<input inputMode="numeric" placeholder="39:38" value={min} onChange={(e) => setMin(autoColon(e.target.value))} /></label>
+            <label>pace<input inputMode="numeric" placeholder="7:52" value={pc} onChange={(e) => setPc(autoColon(e.target.value))} /></label>
           </div>
-          <div className="tag" style={{ fontSize: 12 }}>Copie do relógio ou da esteira. Preencha pelo menos 2 dos 3: o app calcula o que faltar.</div>
+          <div className="tag" style={{ fontSize: 12 }}>Digite só os números: <b>2233</b> vira <b>22:33</b> e <b>724</b> vira <b>7:24</b>. Preencha 2 dos 3 e o app calcula o resto.</div>
           {(() => { let k = parseFloat(km.replace(",", ".")) || 0, m = toMinT(min), p = toMinT(pc);
             if (!m && k && p) m = k * p; if (!k && m && p) k = Math.round((m / p) * 100) / 100; if (!p && k && m) p = m / k;
             const ok = k > 0 && (m > 0 || p > 0);
