@@ -14,8 +14,18 @@ const Shopping = dynamic(() => import("@/components/plan").then((m) => m.Shoppin
 const TrainTab = dynamic(() => import("@/components/train").then((m) => m.TrainTab), { ssr: false, loading: () => <p role="status">Carregando…</p> });
 const ExLibrary = dynamic(() => import("@/components/exercises").then((m) => m.ExLibrary), { ssr: false, loading: () => <p role="status">Carregando…</p> });
 const DayPlanner = dynamic(() => import("@/components/train").then((m) => m.DayPlanner), { ssr: false, loading: () => <p role="status">Carregando…</p> });
+const Project20 = dynamic(() => import("@/components/project20").then((m) => m.Project20), { ssr: false, loading: () => <p role="status">Carregando…</p> });
 const Project25 = dynamic(() => import("@/components/project25").then((m) => m.Project25), { ssr: false, loading: () => <p role="status">Carregando…</p> });
 const HealthTab = dynamic(() => import("@/components/health").then((m) => m.HealthTab), { ssr: false, loading: () => <p role="status">Carregando…</p> });
+
+// Projetos lado a lado: 20 dias (dieta/definição) e 25 dias (corrida)
+function ProjectTabs(p) {
+  const [k, setK] = useState(() => (p.day <= "2026-12-23" ? "p20" : "p25"));
+  return <>
+    <div className="seg wide proj-seg">{[["p20", "Projeto 20 · definição"], ["p25", "Projeto 25 · corrida"]].map(([v, l]) => <button key={v} className={k === v ? "on" : ""} onClick={() => setK(v)}>{l}</button>)}</div>
+    {k === "p20" ? <Project20 {...p} /> : <Project25 {...p} />}
+  </>;
+}
 
 function Home() {
   const [session, setSession] = useState(undefined);
@@ -200,7 +210,7 @@ function App({ uid }) {
       {tab === "prog" && <Progress {...{ uid, week, day, settings, saveLog }} />}
       {tab === "treino" && <TrainTab {...{ log, saveLog, settings, saveSettings, week, day }} />}
       {tab === "exer" && <><DayPlanner {...{ settings, saveSettings, log, saveLog, day, say }} /><ExLibrary {...{ settings, saveSettings }} /></>}
-      {tab === "p25" && <Project25 {...{ uid, settings, saveSettings, week, day, log, saveLog, say }} />}
+      {tab === "p25" && <ProjectTabs {...{ uid, settings, saveSettings, week, day, log, saveLog, say }} />}
       {tab === "saude" && <HealthTab {...{ week, day, uid, saveLog, say }} />}
       {tab === "compras" && <Shopping {...{ settings, saveSettings, say }} />}
       {tab === "plano" && <>

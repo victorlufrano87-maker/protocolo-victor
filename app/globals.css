@@ -324,3 +324,21 @@ details>summary{cursor:pointer;min-height:44px;display:flex;align-items:center}
 .p25-cmp figcaption{position:absolute;left:6px;top:6px;background:rgba(0,0,0,.65);color:#fff;font-size:12px;padding:2px 8px;border-radius:999px}
 .runin{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:6px 0}.runin label{display:flex;flex-direction:column;font-size:12px;color:var(--mute);gap:3px}.runin input{width:100%;font-size:18px;text-align:center}
 .p25-sug{background:var(--card2);border-radius:12px;padding:8px;margin:4px 0 10px}
+
+/* Projeto 20 */
+.proj-seg{margin:0 0 10px}
+.p20-macros{display:grid;gap:10px}
+.p20-meal.done{border-left:4px solid var(--ok)}
+.p20-items{list-style:none;padding:0;margin:8px 0;display:grid;gap:4px}
+.p20-items li{display:flex;justify-content:space-between;gap:8px;font-size:14px;border-bottom:1px dashed var(--line);padding-bottom:3px}
+.p20-edit{display:grid;gap:8px;margin:8px 0}
+.p20-erow{display:grid;grid-template-columns:minmax(0,1fr) 92px 40px;gap:6px;align-items:center;background:var(--card2);border-radius:10px;padding:8px}
+.p20-erow select,.p20-edit select{min-width:0;width:100%;font-size:15px;padding:8px;border-radius:8px}
+.p20-q{display:flex;align-items:center;gap:4px;font-size:12px}.p20-q input{width:60px;font-size:16px;padding:8px 6px;text-align:right}
+.p20-lab{display:grid;grid-template-columns:repeat(auto-fit,minmax(70px,1fr));gap:6px;margin:6px 0}
+.p20-lab label{display:grid;gap:2px;font-size:12px;color:var(--mute)}.p20-lab input{font-size:16px;padding:8px;min-width:0;width:100%}
+.p20-label{border-top:1px solid var(--line);padding-top:8px;margin-top:8px}.p20-label .tag{margin-left:6px}
+.p20-check{list-style:none;padding:0;margin:6px 0;display:grid;gap:6px}
+.p20-check li{padding-left:28px;position:relative}.p20-check li::before{content:"";position:absolute;left:0;top:1px;width:18px;height:18px;border-radius:6px;border:2px solid var(--line)}
+.p20-check li.on::before{background:var(--ok);border-color:var(--ok)}.p20-check li.on{color:var(--mute);text-decoration:line-through}
+.p20-day{border-bottom:1px solid var(--line);padding:8px 0}.p20-day summary{display:flex;gap:8px;align-items:center;cursor:pointer}
