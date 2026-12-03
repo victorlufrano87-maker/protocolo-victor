@@ -196,7 +196,7 @@ function Shopping({ settings, saveSettings, say }) {
 
       <button onClick={() => { const add = WEEK_BASIC.filter((n) => !list.includes(n)); save([...list, ...add]); buzz(30); say(add.length ? `${add.length} itens da semana adicionados` : "A lista da semana já está aí"); }}>+ Adicionar compra básica da semana</button>
 
-      {dietOn && <Prep {...{ settings, saveSettings, say }} />}
+      {settings.supplies?._dietOn && <Prep {...{ settings, saveSettings, say }} />}
 
       <div className="tag">O que acabou? Toque para pôr na lista (toque de novo para tirar).</div>
       <Quick title="Suplementos" items={SUP_ITEMS} />
